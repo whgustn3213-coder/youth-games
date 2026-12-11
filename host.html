@@ -271,7 +271,9 @@ function onAns(m){
   if(!m || !m.pid || m.round !== S.round || S.phase !== 'q') return;
   if(!S.players[m.pid] && m.team >= 0 && m.team < S.teams) S.players[m.pid] = { name: String(m.name || '친구').slice(0, 10), team: m.team };
   if(!S.players[m.pid]) return;
-  (S.answers[S.round] = S.answers[S.round] || {})[m.pid] = String(m.text || '').slice(0, 30);
+  const box = (S.answers[S.round] = S.answers[S.round] || {});
+  // '답 고치기'를 누르면 다시 미제출로
+  if(m.retract) delete box[m.pid]; else box[m.pid] = String(m.text || '').slice(0, 30);
   keep(); render(); publish();
 }
 

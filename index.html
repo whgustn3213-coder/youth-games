@@ -134,7 +134,12 @@ function render(force){
   const sent = st.got.includes(me.pid), mine = localStorage.getItem(KEY() + '-a' + st.round) || '';
   if(sent && !editing){
     m.innerHTML = `<div class="box"><span class="qno">Q${st.qno}</span><h2>${HM.esc(st.question)}</h2><div class="done">제출 완료! 공개를 기다려요<b>${HM.esc(mine)}</b></div><button class="link" id="fix">답 고치기</button></div>`;
-    $('fix').onclick = () => { editing = true; render(true); };
+    $('fix').onclick = () => {
+      if(!connected) return;
+      // 큰 화면에서 내 답을 빼서 '미제출'로 돌려요. 다시 제출해야 들어가요
+      client.publish(HM.topic(code, 'ans'), JSON.stringify({ pid: me.pid, name: me.name, team: me.team, round: st.round, retract: true }), { qos: 1 });
+      lastDraft = mine; editing = true; render(true);
+    };
     return;
   }
   m.innerHTML = `<div class="box"><span class="qno">Q${st.qno}</span><h2>${HM.esc(st.question)}</h2><p class="sub">팀원들과 같은 답을 쓰면 한마음! 말하지 말고 써요 🤫</p><label for="ans">내 답</label><input type="text" id="ans" maxlength="30" autocomplete="off" enterkeyhint="send" value="${HM.esc(lastDraft || mine)}"><button class="big gold" id="send">제출하기</button><p class="err" id="err"></p></div>`;

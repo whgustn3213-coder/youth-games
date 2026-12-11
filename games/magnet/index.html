@@ -427,6 +427,8 @@ function applyPanel(){
 }
 
 /* 연결 */
+// 마우스로 누른 버튼은 포커스를 풀어요. (− 를 누른 뒤 스페이스바를 치면 − 가 또 눌리고 돌림판이 안 돌던 문제)
+document.addEventListener('click', e => { const b = e.target.closest('button'); if(b && e.detail > 0) b.blur(); });
 document.getElementById('spinBtn').onclick = spin;
 document.getElementById('timerBtn').onclick = startCount;
 document.getElementById('count').onclick = closeCount;
@@ -435,7 +437,9 @@ document.getElementById('closeBtn').onclick = closePanel;
 document.getElementById('saveBtn').onclick = applyPanel;
 document.getElementById('resetBtn').onclick = () => { cfg = structuredClone(DEFAULTS); left = cfg.totalN; save(); openPanel(); render(); };
 document.getElementById('finalBtn').onclick = e => { if(spinning) return; finalMode = !finalMode; e.currentTarget.setAttribute('aria-pressed', finalMode); render(); };
-function setLeft(v){ if(spinning) return; left = Math.max(cfg.minN, Math.min(cfg.totalN, v)); render(); }
+function setLeft(v){ if(spinning) return; left = Math.max(cfg.minN, Math.min(cfg.totalN, v)); render(); showRange(); }
+// 남은 인원을 바꾸면 지금 돌림판에 나올 수 있는 인원을 알려 줘요 (남은 인원이 최대 인원보다 많으면 돌림판은 그대로)
+function showRange(){ if(finalMode) return; const N = nums(), res = document.getElementById('result'); res.innerHTML = `남은 ${left}명 · 돌림판은 <span class="num">${N[0]}~${N[N.length - 1]}명</span>`; res.className = 'result show'; }
 document.getElementById('leftDown').onclick = () => setLeft(left - 1);
 document.getElementById('leftUp').onclick = () => setLeft(left + 1);
 document.getElementById('soundBtn').onclick = e => { soundOn = !soundOn; e.currentTarget.setAttribute('aria-pressed', soundOn); };

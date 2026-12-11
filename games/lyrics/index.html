@@ -42,11 +42,11 @@ button:focus-visible,textarea:focus-visible{outline:4px solid var(--blue);outlin
 .song{display:inline-flex;align-items:center;gap:12px;background:var(--ink);color:#fff;border-radius:999px;padding:10px 26px 10px 14px;font-weight:800;font-size:clamp(18px,2.6vh,30px)}
 .song .note{width:clamp(30px,4vh,44px);height:clamp(30px,4vh,44px);border-radius:50%;background:var(--gold);display:grid;place-items:center;color:var(--ink)}
 .song .note svg{width:58%;height:58%}
-.song.hide{background:var(--gold);color:var(--gold-ink);box-shadow:inset 0 -4px 0 var(--gold-2)}
+.song.hide{cursor:pointer;background:var(--gold);color:var(--gold-ink);box-shadow:inset 0 -4px 0 var(--gold-2)}
 .song.hide .note{background:var(--ink);color:var(--gold)}
 .song.reveal{animation:open .55s var(--ease)}
 .lyric{margin-top:clamp(22px,4.4vh,56px);font-family:"BHS";font-weight:400;font-size:clamp(34px,7.4vh,96px);line-height:1.55;word-break:keep-all;text-wrap:balance}
-.blank{display:inline-block;position:relative;vertical-align:baseline;margin:0 .08em;padding:0 .18em;border-radius:.16em;background:var(--gold);color:transparent;box-shadow:inset 0 -.09em 0 var(--gold-2);line-height:1.25}
+.blank{cursor:pointer;display:inline-block;position:relative;vertical-align:baseline;margin:0 .08em;padding:0 .18em;border-radius:.16em;background:var(--gold);color:transparent;box-shadow:inset 0 -.09em 0 var(--gold-2);line-height:1.25}
 .blank::after{content:"?";position:absolute;inset:0;display:grid;place-items:center;color:var(--gold-ink);opacity:.55;font-size:.62em}
 .blank.open{color:var(--ink);background:#FFE7A3;box-shadow:inset 0 -.09em 0 var(--gold);animation:open .55s var(--ease)}
 .blank.open::after{content:none}
@@ -230,7 +230,8 @@ let songsText = DEFAULT_SONGS;
 try{ const s = localStorage.getItem(KEY); if(s) songsText = s; }catch(e){}
 let songs = parse(songsText);
 
-let justTitle = false, deck = [], cur = null, hidden = [], opened = 0, round = 0, level = 2;
+// openSet: 열린 빈칸 번호들 (누른 칸만 열 수 있게), titleShown: 제목이 열렸는지
+let justTitle = false, deck = [], cur = null, hidden = [], openSet = new Set(), titleShown = false, round = 0, level = 2;
 const shuffle = a => { for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 /* 소리 */
@@ -253,21 +254,21 @@ function render(anim){
     k++;
     const i = hidden.indexOf(k);
     if(i < 0) return w;
-    return `<span class="blank${i < opened ? ' open' : ''}" data-i="${i}">${w}</span>`;
+    return `<span class="blank${openSet.has(i) ? ' open' : ''}" data-i="${i}" title="눌러서 이 칸만 열기">${w}</span>`;
   });
-  const titleOpen = opened > hidden.length;
+  const titleOpen = titleShown;
   const note = `<span class="note"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 17.5V6.2l10-2.2v11.3a2.7 2.7 0 1 1-2-2.6V7.4L11 8.7v8.8a2.7 2.7 0 1 1-2-2.6z"/></svg></span>`;
-  card.innerHTML = (titleOpen ? `<p class="song${justTitle ? ' reveal' : ''}">${note}${esc(cur.title)}</p>` : `<p class="song hide">${note}이 찬양의 제목은?</p>`) + `<p class="lyric">${html}</p>`;
+  card.innerHTML = (titleOpen ? `<p class="song${justTitle ? ' reveal' : ''}">${note}${esc(cur.title)}</p>` : `<p class="song hide" title="눌러서 제목 공개">${note}이 찬양의 제목은?</p>`) + `<p class="lyric">${html}</p>`;
   justTitle = false;
   if(anim){ card.classList.remove('in'); void card.offsetWidth; card.classList.add('in'); }
   $('round').textContent = `${round}판째 · ${songs.length}곡 중`;
   $('openBtn').disabled = titleOpen;
-  $('openBtn').textContent = opened >= hidden.length && !titleOpen ? '제목 공개' : '정답 공개';
+  $('openBtn').textContent = openSet.size >= hidden.length && !titleOpen ? '제목 공개' : '정답 공개';
 }
 function pickBlanks(){
   const n = (cur.line.match(/\[[^\]]+\]/g) || []).length;
   hidden = shuffle([...Array(n).keys()]).slice(0, Math.min(level, n)).sort((a, b) => a - b);
-  opened = 0;
+  openSet = new Set(); titleShown = false;
 }
 function next(){
   if(!songs.length) return;
@@ -279,10 +280,20 @@ function next(){
   $('nextBtn').textContent = '다음 찬양!';
 }
 // 빈칸을 하나씩 연 다음, 마지막에 제목을 공개
+// Enter·'정답 공개': 아직 안 열린 칸 중 앞에서부터 하나씩, 다 열리면 제목
 function openOne(){
-  if(!cur || opened > hidden.length) return;
-  opened++; justTitle = opened > hidden.length; render(false);
-  justTitle || opened > hidden.length ? chime() : beep(880, .12, .16, 'triangle');
+  if(!cur || titleShown) return;
+  const i = hidden.findIndex((h, j) => !openSet.has(j));
+  if(i >= 0) openAt(i); else openTitle();
+}
+// 칸을 누르면 그 칸만 열려요
+function openAt(i){
+  if(!cur || openSet.has(i)) return;
+  openSet.add(i); render(false); beep(880, .12, .16, 'triangle');
+}
+function openTitle(){
+  if(!cur || titleShown) return;
+  titleShown = justTitle = true; render(false); chime();
 }
 function setLevel(n){
   level = n;
@@ -313,7 +324,9 @@ function savePanel(){
 /* 연결 */
 $('nextBtn').onclick = next;
 $('openBtn').onclick = openOne;
-$('card').onclick = e => { if(e.target.closest('.blank:not(.open)')) openOne(); };
+$('card').onclick = e => { const b = e.target.closest('.blank:not(.open)'); if(b) return openAt(+b.dataset.i); if(e.target.closest('.song.hide')) openTitle(); };
+// 마우스로 누른 버튼은 포커스를 풀어서, 다음 스페이스바·Enter가 그 버튼을 또 누르지 않게
+document.addEventListener('click', e => { const b = e.target.closest('button'); if(b && e.detail > 0) b.blur(); });
 document.querySelectorAll('.level button').forEach(b => b.onclick = () => setLevel(+b.dataset.n));
 $('rulesBtn').onclick = openRules;
 $('listBtn').onclick = openPanel;
