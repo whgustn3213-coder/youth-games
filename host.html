@@ -287,7 +287,7 @@ function verdict(t){
 }
 
 /* QR */
-function joinUrl(){ const u = new URL('./', location.href); u.search = `?r=${S.code}&b=${S.b}`; return u.href; }
+function joinUrl(){ const u = new URL(location.protocol === 'file:' ? HM.SITE : new URL('./', location.href).href); u.search = `?r=${S.code}&b=${S.b}`; return u.href; }
 function qrSvg(text){ const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); }
 function drawQR(){ const svg = qrSvg(joinUrl()); $('qrBig').innerHTML = svg; $('qrMini').innerHTML = svg; $('codeTxt').textContent = S.code; }
 

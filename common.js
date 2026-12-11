@@ -2,6 +2,8 @@
 // 답은 무료 공개 중계 서버(MQTT)로 주고받아요. 방 번호가 다르면 다른 게임과 섞이지 않아요.
 const HM = {
   // 0번: HiveMQ(마지막 상태를 기억해 줌), 1번: EMQX(예비). 둘 다 가입 없이 쓰는 무료 공개 서버
+  // 폰이 들어올 진짜 주소 (발표 파일을 컴퓨터에서 바로 열었을 때도 QR은 이 주소로)
+  SITE: 'https://whgustn3213-coder.github.io/youth-games/',
   BROKERS: ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'],
   TEAMS: [
     { name: '1팀', color: '#D2352A' }, { name: '2팀', color: '#2350C8' }, { name: '3팀', color: '#E0A100' }, { name: '4팀', color: '#2E9E5B' },

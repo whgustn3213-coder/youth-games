@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>초성 물건 찾기</title>
+<meta name="claude:search" content="레크리에이션 팀전 게임 초성 물건 찾기 화면이에요. 빨간 칸과 파란 칸에서 초성 두 개를 하나씩 따로 뽑아 화면 가득 크게 보여 주고, 선생님용 정답 예시와 규칙 화면이 있어요. 프로젝터에 띄워 쓰는 초성 게임, 초성 뽑기, 보물찾기 진행 화면이에요.">
+<style>
+@font-face{font-family:"BHS";src:url("fonts/BlackHanSans-Regular.ttf") format("truetype");font-display:block}
+:root{
+  --paper:#E8EBF0;--paper-2:#D8DDE6;--hover:#C9D0DC;
+  --ink:#1B1D24;--ink-2:#4A4D57;
+  --red:#D2352A;--blue:#2350C8;
+  --ui:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
+  --ease:cubic-bezier(.16,1,.3,1);
+}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html,body{height:100%}
+body{background:var(--paper);color:var(--ink);font-family:var(--ui);overflow:hidden;-webkit-font-smoothing:antialiased}
+::selection{background:var(--blue);color:#fff}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:4px solid var(--blue);outline-offset:3px;border-radius:12px}
+
+.app{height:100vh;display:grid;grid-template-rows:auto 1fr auto;gap:clamp(10px,1.6vh,22px);padding:clamp(16px,2.4vh,32px) clamp(20px,3vw,56px)}
+.top{display:flex;align-items:center;gap:20px}
+.title{font-family:"BHS";font-weight:400;font-size:clamp(34px,4.6vh,60px);line-height:1}
+.title .s{color:var(--blue)}
+.round{font-weight:700;color:var(--ink-2);font-size:clamp(15px,1.9vh,22px)}
+.tools{margin-left:auto;display:flex;gap:10px}
+.icon-btn{height:56px;min-width:56px;padding:0 14px;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--paper-2);color:var(--ink-2);font-weight:700;font-size:17px;transition:background .2s var(--ease),color .2s var(--ease)}
+.icon-btn:hover{background:var(--hover);color:var(--ink)}
+.icon-btn svg{width:26px;height:26px;flex:none}
+.icon-btn[aria-pressed="false"] .on{display:none}
+.icon-btn[aria-pressed="true"] .off{display:none}
+
+/* 초성 카드 */
+.stage{display:flex;align-items:center;justify-content:center;gap:clamp(20px,4vw,72px);min-height:0}
+.tile{position:relative;height:min(58vh,40vw);aspect-ratio:.86;border-radius:clamp(24px,3.4vh,44px);display:grid;place-items:center;font-family:"BHS";font-size:min(42vh,29vw);line-height:1;color:#fff;box-shadow:0 18px 34px rgba(20,28,48,.22),0 3px 6px rgba(20,28,48,.14)}
+.tile.a{background:var(--red)} .tile.b{background:var(--blue)}
+.tile.idle{color:rgba(255,255,255,.55)}
+.tile.roll .ch{animation:flick .07s linear infinite}
+@keyframes flick{0%{transform:translateY(-6%)}100%{transform:translateY(6%)}}
+.tile.land{animation:land .55s var(--ease)}
+@keyframes land{0%{transform:scale(1.08)}100%{transform:scale(1)}}
+.tile .re{position:absolute;right:16px;bottom:16px;height:46px;padding:0 16px;border-radius:999px;background:rgba(255,255,255,.2);color:#fff;font:700 16px var(--ui);display:flex;align-items:center;gap:6px;opacity:0;transition:opacity .2s var(--ease),background .2s var(--ease)}
+.tile:hover .re,.tile .re:focus-visible{opacity:1}
+.tile .re:hover{background:rgba(255,255,255,.32)}
+.tile .re svg{width:18px;height:18px}
+
+/* 아래 줄 */
+.bottom{display:grid;grid-template-columns:1fr auto;align-items:center;gap:24px}
+.hint{font-size:clamp(20px,3vh,34px);font-weight:700;color:var(--ink-2);min-height:1.4em}
+.hint b{color:var(--ink)}
+.actions{display:flex;gap:14px;align-items:center}
+.btn{font-family:"BHS";font-weight:400;border-radius:22px;padding:0 clamp(24px,2.6vw,48px);height:clamp(64px,9vh,104px);font-size:clamp(26px,4vh,46px);transition:transform .15s var(--ease),background .2s var(--ease)}
+.btn:active{transform:translateY(2px)}
+.btn:disabled{opacity:.45;cursor:default;transform:none}
+.btn-draw{background:var(--ink);color:#fff;box-shadow:0 10px 20px rgba(27,29,36,.25)}
+.btn-draw:hover{background:#2C2F3A}
+.btn-hint{background:var(--paper-2);color:var(--ink)}
+.btn-hint:hover{background:var(--hover)}
+.keys{font-size:13px;color:var(--ink-2);text-align:right;margin-top:8px}
+
+/* 규칙 화면 */
+.sheet{position:fixed;inset:0;background:rgba(232,235,240,.97);display:grid;place-items:center;opacity:0;pointer-events:none;transition:opacity .3s var(--ease);z-index:20;padding:5vh 6vw}
+.sheet.on{opacity:1;pointer-events:auto}
+.sheet h2{font-family:"BHS";font-weight:400;font-size:clamp(44px,8vh,96px);line-height:1.05}
+.rules{list-style:none;margin-top:5vh;display:grid;gap:3vh;counter-reset:r}
+.rules li{counter-increment:r;display:flex;gap:28px;align-items:baseline;font-size:clamp(26px,4.6vh,56px);font-weight:800;line-height:1.3}
+.rules li::before{content:counter(r);font-family:"BHS";color:var(--red);min-width:1em}
+.rules small{display:block;font-size:max(16px,.55em);font-weight:600;color:var(--ink-2);margin-top:.3em}
+.sheet .close-hint{margin-top:6vh;font-size:18px;color:var(--ink-2)}
+
+@media (max-width:820px){
+  body{overflow:auto}
+  .app{height:auto;min-height:100vh}
+  .stage{padding:16px 0}
+  .tile{height:auto;width:42vw}
+  .bottom{grid-template-columns:1fr}
+  .actions{flex-wrap:wrap}
+  .keys,.tools .txt{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1 class="title">초성 <span class="s">물건 찾기</span></h1>
+    <span class="round" id="round"></span>
+    <div class="tools">
+      <button class="icon-btn" id="rulesBtn" aria-label="규칙 보기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/></svg><span class="txt">규칙</span></button>
+      <button class="icon-btn" id="soundBtn" aria-pressed="true" aria-label="소리 켜고 끄기">
+        <svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+        <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>
+      </button>
+      <button class="icon-btn" id="fsBtn" aria-label="전체 화면"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="tile a idle" id="tileA"><span class="ch" id="chA">?</span>
+      <button class="re" data-slot="0" aria-label="첫째 초성만 다시 뽑기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>다시</button>
+    </div>
+    <div class="tile b idle" id="tileB"><span class="ch" id="chB">?</span>
+      <button class="re" data-slot="1" aria-label="둘째 초성만 다시 뽑기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>다시</button>
+    </div>
+  </main>
+
+  <footer class="bottom">
+    <p class="hint" id="hint" aria-live="polite"></p>
+    <div>
+      <div class="actions">
+        <button class="btn btn-hint" id="hintBtn" disabled>정답 예시</button>
+        <button class="btn btn-draw" id="drawBtn">초성 뽑기!</button>
+      </div>
+      <p class="keys">스페이스바: 초성 뽑기 · H: 정답 예시 · R: 규칙 · F: 전체 화면</p>
+    </div>
+  </footer>
+</div>
+
+<div class="sheet" id="rules" role="dialog" aria-label="규칙">
+  <div>
+    <h2>초성 물건 찾기 규칙</h2>
+    <ol class="rules">
+      <li><span>초성 두 개에 맞는 <b>물건</b>을 팀별로 하나 가져와요<small>예: ㅅㄱ → 시계, 수건 · 사람이나 몸은 안 돼요</small></span></li>
+      <li><span>남의 물건은 <b>주인에게 허락받고</b> 가져와요</span></li>
+      <li><span>판정은 <b>선생님</b>이 해요<small>애매하면 물건 이름을 설명해 주세요</small></span></li>
+    </ol>
+    <p class="close-hint">아무 데나 누르면 닫혀요</p>
+  </div>
+</div>
+
+<script>
+{
+/* 초성: 물건 이름 첫 글자로 자주 나오는 자음일수록 잘 나오게. 두 칸은 따로 뽑고 같은 초성도 나올 수 있어요 */
+const POOL = {'ㄱ':3,'ㄴ':1.5,'ㄷ':2,'ㄹ':1,'ㅁ':2,'ㅂ':2.5,'ㅅ':3,'ㅇ':3,'ㅈ':3,'ㅊ':2,'ㅋ':1.2,'ㅌ':1.2,'ㅍ':1.8,'ㅎ':2};
+/* 선생님용 정답 예시: 교회·교실·가방 속에 있을 만한 두 글자 물건 */
+const WORDS = (
+  '가방 가위 거울 공책 기타 국자 구두 과자 계란 나무 냄비 노트 단추 도장 담요 달력 동전 두부 리본 라면 렌즈 모자 마늘 물병 ' +
+  '메모 만두 모래 물컵 매트 바지 반지 베개 빨대 볼펜 봉투 배추 바늘 밥솥 비누 박스 벨트 부채 사과 수건 시계 신발 수첩 사진 ' +
+  '성경 소금 사탕 상자 수박 선물 소파 신문 생수 사전 샤프 셔츠 수저 숟갈 안경 양말 우산 의자 연필 열쇠 우유 이불 액자 우표 ' +
+  '엽서 인형 오이 양파 음료 장갑 지갑 종이 접시 주걱 지도 잡지 자석 전구 지퍼 저울 조끼 지폐 책상 칫솔 치약 촛불 칠판 치마 ' +
+  '침대 카드 커튼 쿠키 크림 쿠션 티슈 탁자 통장 털실 필통 풍선 포크 파일 편지 피자 핀셋 팔찌 패딩 화분 휴지 헬멧 휘슬 향수 ' +
+  '햇반'
+).split(' ');
+const CHO = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+const cho = ch => { const c = ch.charCodeAt(0) - 0xAC00; return c >= 0 && c < 11172 ? CHO[Math.floor(c / 588)] : ''; };
+
+const $ = id => document.getElementById(id);
+let pair = [null, null], round = 0, rolling = false;
+
+/* 소리 */
+let ac, soundOn = true;
+function beep(f=1200, d=.03, v=.15, type='square'){
+  if(!soundOn) return;
+  try{ ac = ac || new (window.AudioContext||window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(v, ac.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + d);
+    o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); }catch(e){}
+}
+
+/* 뽑기 */
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function drawOne(){ const ks = Object.keys(POOL), tot = ks.reduce((a,k)=>a+POOL[k],0); let r = Math.random()*tot; for(const k of ks){ r -= POOL[k]; if(r <= 0) return k; } return ks[0]; }
+function rollSlot(i, ms){
+  return new Promise(res => {
+    const tile = i ? $('tileB') : $('tileA'), ch = i ? $('chB') : $('chA');
+    tile.classList.remove('idle','land'); tile.classList.add('roll');
+    const ks = Object.keys(POOL); const t0 = performance.now(); let lastSwap = 0, gap = 50;
+    (function f(now){
+      if(now - t0 < ms){
+        if(now - lastSwap > gap){ ch.textContent = ks[Math.floor(Math.random()*ks.length)]; lastSwap = now; gap = 50 + (now - t0) / ms * 160; beep(900 + i*300, .02, .08); }
+        requestAnimationFrame(f);
+      } else {
+        const v = drawOne(); pair[i] = v; ch.textContent = v;
+        tile.classList.remove('roll'); void tile.offsetWidth; tile.classList.add('land'); beep(520 + i*180, .12, .2, 'triangle');
+        res(v);
+      }
+    })(t0);
+  });
+}
+async function draw(slots = [0,1]){
+  if(rolling) return; rolling = true;
+  $('hint').textContent = '';
+  $('drawBtn').disabled = $('hintBtn').disabled = true;
+  if(slots.length === 2) round++;
+  for(const i of slots) await rollSlot(i, reduce ? 200 : (i === slots[0] ? 1300 : 1100));
+  $('round').textContent = `${round}판째`;
+  rolling = false;
+  $('drawBtn').disabled = $('hintBtn').disabled = false;
+  $('drawBtn').textContent = '다음 초성!';
+}
+
+/* 정답 예시 */
+function showHint(){
+  if(rolling || !pair[0] || !pair[1]) return;
+  const hits = WORDS.filter(w => cho(w[0]) === pair[0] && cho(w[1]) === pair[1]);
+  $('hint').innerHTML = hits.length ? `정답 예시: <b>${hits.join(', ')}</b>` : '예시 목록에는 없어요. 아이들이 뭘 찾아오는지 기대해 봐요!';
+}
+
+/* 규칙 화면 */
+const openRules = () => $('rules').classList.add('on');
+const closeRules = () => $('rules').classList.remove('on');
+$('rules').onclick = closeRules;
+
+/* 연결 */
+$('drawBtn').onclick = () => draw();
+document.querySelectorAll('.tile .re').forEach(b => b.onclick = e => { e.stopPropagation(); if(pair[+b.dataset.slot]) draw([+b.dataset.slot]); });
+$('hintBtn').onclick = showHint;
+$('rulesBtn').onclick = openRules;
+$('soundBtn').onclick = e => { soundOn = !soundOn; e.currentTarget.setAttribute('aria-pressed', soundOn); };
+const toggleFs = () => { try{ document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }catch(e){} };
+$('fsBtn').onclick = toggleFs;
+document.addEventListener('keydown', e => {
+  if($('rules').classList.contains('on')){ if(['Escape',' ','Enter'].includes(e.key)){ e.preventDefault(); closeRules(); } return; }
+  if(e.target.closest('button') && (e.key === ' ' || e.key === 'Enter')) return;
+  const k = e.key.toLowerCase();
+  if(e.key === ' '){ e.preventDefault(); draw(); }
+  else if(k === 'h' || k === 'ㅗ') showHint();
+  else if(k === 'r' || k === 'ㄱ') openRules();
+  else if(k === 'f' || k === 'ㄹ') toggleFs();
+});
+}
+</script>
+</body>
+</html>
