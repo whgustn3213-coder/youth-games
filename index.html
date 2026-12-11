@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1B1D24">
+<title>한마음 텔레파시</title>
+<style>
+@font-face{font-family:"BHS";src:url("fonts/BlackHanSans-Regular.ttf") format("truetype");font-display:swap}
+:root{--paper:#E8EBF0;--paper-2:#D8DDE6;--ink:#1B1D24;--ink-2:#4A4D57;--blue:#2350C8;--gold:#FFC531;--gold-2:#F2B10F;--tc:#1B1D24;
+  --ui:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;--ease:cubic-bezier(.16,1,.3,1)}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html,body{min-height:100%}
+body{background:var(--paper);color:var(--ink);font-family:var(--ui);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:520px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) 18px max(20px,env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;gap:10px;padding:4px 2px 14px}
+.top h1{font-family:"BHS";font-weight:400;font-size:26px}
+.top h1 span{color:#C2410C}
+.me{margin-left:auto;display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px}
+.me i{display:inline-block;padding:4px 10px;border-radius:999px;color:#fff;font-style:normal}
+.net{width:10px;height:10px;border-radius:50%;background:#9AA0AB;flex:none}
+.net.ok{background:#2E9E5B} .net.bad{background:#D2352A}
+.main{flex:1;display:flex;flex-direction:column}
+.box{background:#fff;border-radius:24px;padding:22px 20px;box-shadow:0 8px 20px rgba(20,28,48,.1)}
+h2{font-family:"BHS";font-weight:400;font-size:28px;line-height:1.25;word-break:keep-all}
+.sub{margin-top:8px;font-weight:700;color:var(--ink-2);font-size:16px;line-height:1.5}
+label{display:block;font-weight:800;font-size:15px;margin:20px 0 8px}
+input[type=text],input[inputmode]{width:100%;height:58px;border-radius:16px;border:2px solid #C3CAD6;background:#fff;padding:0 16px;font-size:20px;font-weight:700}
+input:focus{border-color:var(--blue);outline:none}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.teams button{height:64px;border-radius:16px;font-family:"BHS";font-size:24px;color:#fff;opacity:.45;transition:opacity .15s,transform .15s}
+.teams button[aria-pressed="true"]{opacity:1;transform:scale(1.03);box-shadow:0 0 0 4px #fff,0 0 0 7px var(--ink)}
+.big{width:100%;height:64px;border-radius:18px;margin-top:22px;font-family:"BHS";font-size:26px;background:var(--ink);color:#fff}
+.big:disabled{opacity:.35}
+.big.gold{background:var(--gold);color:var(--ink);box-shadow:inset 0 -5px 0 var(--gold-2)}
+.link{display:block;margin:16px auto 0;font-weight:700;color:var(--ink-2);font-size:15px;text-decoration:underline}
+.center{flex:1;display:grid;place-items:center;text-align:center}
+.emoji{font-family:"BHS";font-size:64px;line-height:1;color:var(--tc)}
+.qno{display:inline-block;font-family:"BHS";background:var(--gold);border-radius:12px;padding:4px 12px;font-size:18px;margin-bottom:12px}
+.done{margin-top:16px;border-radius:16px;background:#E6F4EC;color:#1E6B3E;font-weight:800;padding:14px 16px;font-size:17px;line-height:1.5}
+.done b{display:block;font-size:22px;color:var(--ink);margin-top:2px;word-break:break-all}
+.result{font-family:"BHS";font-size:56px;line-height:1.1;margin-top:10px}
+.result.yes{color:#C2410C;animation:pop .5s var(--ease)}
+.result.no{color:#8E939E}
+@keyframes pop{0%{transform:scale(1.8);opacity:0}100%{transform:none;opacity:1}}
+.err{color:#A8241B;font-weight:700;font-size:14px;margin-top:8px;min-height:1.2em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>한마음 <span>텔레파시</span></h1>
+    <div class="me" id="me"></div>
+    <span class="net" id="net" aria-label="연결 상태"></span>
+  </header>
+  <main class="main" id="main"></main>
+</div>
+
+<script src="lib/mqtt.min.js"></script>
+<script src="common.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const qs = new URLSearchParams(location.search);
+let code = (qs.get('r') || '').replace(/\D/g, '');
+let bIdx = qs.has('b') ? +qs.get('b') : null;
+let me = null, st = null, client = null, connected = false, lastDraft = '';
+const KEY = () => 'ymhm-p-' + code;
+function loadMe(){ try{ me = JSON.parse(localStorage.getItem(KEY())); }catch(e){ me = null; } }
+function saveMe(){ localStorage.setItem(KEY(), JSON.stringify(me)); }
+
+function net(s){ $('net').className = 'net ' + s; }
+function connect(idx){
+  if(client){ try{ client.end(true); }catch(e){} }
+  st = null; net('');
+  let gotState = false;
+  client = HM.connect(idx, {
+    onUp: c => {
+      connected = true; net('ok');
+      c.subscribe(HM.topic(code, 'state'), { qos: 1 });
+      hello();
+      // 방 번호만 입력한 경우: 이 서버에 방이 없으면 다른 서버를 찾아봐요
+      if(!qs.has('b')) setTimeout(() => { if(!gotState && !st){ bIdx = (idx + 1) % HM.BROKERS.length; connect(bIdx); } }, 4500);
+    },
+    onDown: why => {
+      connected = false; net('bad');
+      // 처음 연결이 늦으면 다시 시도해요 (QR로 들어오면 같은 서버, 방 번호만 넣었으면 다른 서버도)
+      if(why === 'timeout'){ if(!qs.has('b')) bIdx = (idx + 1) % HM.BROKERS.length; setTimeout(() => connect(bIdx == null ? idx : bIdx), 800); }
+    },
+    onMsg: (t, m) => { if(t.endsWith('/state') && m.code === code){ gotState = true; const prevRound = st && st.round; st = m; if(prevRound !== m.round) lastDraft = ''; render(); } },
+  });
+}
+// 들어오면 진행 화면에 지금 상태를 다시 보내 달라고 해요 (서버가 마지막 상태를 기억 못 해도 되게)
+function hello(){ if(!client || !connected) return; client.publish(HM.topic(code, 'hello'), JSON.stringify(me ? { pid: me.pid, name: me.name, team: me.team } : { sync: true }), { qos: 1 }); }
+
+// 같은 화면이면 다시 그리지 않아요 (답을 쓰는 중에 키보드가 닫히지 않게)
+let lastKey = '';
+function viewKey(){
+  if(!code) return 'code';
+  if(!st) return 'wait';
+  if(!me || me.team < 0 || me.team >= st.teams) return 'join|' + st.teams;
+  if(st.phase === 'lobby') return 'lobby|' + st.qno + '|' + me.team + me.name;
+  const open = st.revealed.includes(me.team);
+  return ['q', st.round, st.qno, st.question, open, open && st.results[me.team], st.got.includes(me.pid), editing, me.team, me.name].join('|');
+}
+function render(force){
+  const k = viewKey();
+  if(!force && k === lastKey) return;
+  lastKey = k;
+  const m = $('main');
+  if(me){ const t = HM.TEAMS[me.team]; $('me').innerHTML = `<i style="background:${t.color}">${t.name}</i>${HM.esc(me.name)}`; document.documentElement.style.setProperty('--tc', t.color); }
+  else $('me').innerHTML = '';
+  if(!code){
+    m.innerHTML = `<div class="box"><h2>방 번호를 넣어 주세요</h2><p class="sub">큰 화면에 나온 다섯 자리 숫자예요</p><label for="codeIn">방 번호</label><input id="codeIn" inputmode="numeric" maxlength="5" autocomplete="off"><button class="big" id="codeGo">들어가기</button></div>`;
+    $('codeGo').onclick = () => { const v = $('codeIn').value.replace(/\D/g, ''); if(v.length !== 5) return; code = v; history.replaceState(null, '', `?r=${v}`); loadMe(); connect(0); render(true); };
+    return;
+  }
+  if(!st){ m.innerHTML = `<div class="center"><div><p class="emoji">…</p><h2 style="margin-top:14px">방을 찾는 중이에요</h2><p class="sub">잠시만 기다려 주세요. 오래 걸리면 큰 화면의 QR을 다시 찍어요.</p></div></div>`; return; }
+  if(!me || me.team < 0 || me.team >= st.teams){ joinView(); return; }
+  if(st.phase === 'lobby'){
+    m.innerHTML = `<div class="center"><div><p class="emoji">✓</p><h2 style="margin-top:14px">들어왔어요!</h2><p class="sub">${st.qno ? '선생님이 질문을 다시 띄우면 시작해요' : '첫 질문을 기다려요. 큰 화면을 보세요!'}</p><button class="link" id="edit">팀이나 이름 바꾸기</button></div></div>`;
+    $('edit').onclick = () => { me.team = -1; render(true); };
+    return;
+  }
+  const open = st.revealed.includes(me.team);
+  if(open){
+    const r = st.results[me.team];
+    m.innerHTML = `<div class="center"><div><span class="qno">Q${st.qno}</span><h2>${HM.esc(st.question)}</h2><p class="result ${r === 'yes' ? 'yes' : 'no'}">${r === 'yes' ? '한마음!' : '아쉬워요'}</p><p class="sub">${r === 'yes' ? '우리 팀 모두 같은 답이에요' : '큰 화면에서 팀원들 답을 확인해요'}</p></div></div>`;
+    return;
+  }
+  const sent = st.got.includes(me.pid), mine = localStorage.getItem(KEY() + '-a' + st.round) || '';
+  if(sent && !editing){
+    m.innerHTML = `<div class="box"><span class="qno">Q${st.qno}</span><h2>${HM.esc(st.question)}</h2><div class="done">제출 완료! 공개를 기다려요<b>${HM.esc(mine)}</b></div><button class="link" id="fix">답 고치기</button></div>`;
+    $('fix').onclick = () => { editing = true; render(true); };
+    return;
+  }
+  m.innerHTML = `<div class="box"><span class="qno">Q${st.qno}</span><h2>${HM.esc(st.question)}</h2><p class="sub">팀원들과 같은 답을 쓰면 한마음! 말하지 말고 써요 🤫</p><label for="ans">내 답</label><input type="text" id="ans" maxlength="30" autocomplete="off" enterkeyhint="send" value="${HM.esc(lastDraft || mine)}"><button class="big gold" id="send">제출하기</button><p class="err" id="err"></p></div>`;
+  const inp = $('ans'); inp.oninput = () => lastDraft = inp.value;
+  const send = () => {
+    const v = inp.value.trim(); if(!v) return $('err').textContent = '답을 써 주세요';
+    if(!connected) return $('err').textContent = '연결이 끊겼어요. 잠시 뒤 다시 눌러 주세요';
+    localStorage.setItem(KEY() + '-a' + st.round, v);
+    client.publish(HM.topic(code, 'ans'), JSON.stringify({ pid: me.pid, name: me.name, team: me.team, round: st.round, text: v }), { qos: 1 });
+    editing = false; lastDraft = '';
+    $('send').disabled = true; $('send').textContent = '보내는 중…';
+    setTimeout(() => { if(!st.got.includes(me.pid)){ $('send').disabled = false; $('send').textContent = '다시 보내기'; } }, 4000);
+  };
+  $('send').onclick = send;
+  inp.onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); send(); } };
+}
+let editing = false;
+
+function joinView(){
+  const m = $('main');
+  let pick = -1;
+  m.innerHTML = `<div class="box"><h2>우리 팀을 골라요</h2><p class="sub">선생님이 정해 준 팀을 눌러요</p><div class="teams" style="margin-top:16px">${HM.TEAMS.slice(0, st.teams).map((t, i) => `<button data-t="${i}" style="background:${t.color}" aria-pressed="${i === pick}">${t.name}</button>`).join('')}</div><label for="nm">별명 (실명 말고 별명!)</label><input type="text" id="nm" maxlength="8" autocomplete="off" placeholder="예: 찬양왕" value="${me ? HM.esc(me.name) : ''}"><button class="big" id="go" disabled>들어가기</button></div>`;
+  const ok = () => $('go').disabled = !(pick >= 0 && $('nm').value.trim());
+  m.querySelector('.teams').onclick = e => { const b = e.target.closest('button'); if(!b) return; pick = +b.dataset.t; m.querySelectorAll('.teams button').forEach(x => x.setAttribute('aria-pressed', x === b)); ok(); };
+  $('nm').oninput = ok; ok();
+  $('go').onclick = () => { me = { pid: (me && me.pid) || HM.rid(8), name: $('nm').value.trim().slice(0, 8), team: pick }; saveMe(); hello(); render(true); };
+}
+
+if(code){ loadMe(); connect(bIdx == null ? 0 : bIdx); }
+render();
+document.addEventListener('visibilitychange', () => { if(!document.hidden && client && !connected) client.reconnect(); });
+}
+</script>
+</body>
+</html>

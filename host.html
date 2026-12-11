@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한마음 텔레파시 · 진행 화면</title>
+<style>
+@font-face{font-family:"BHS";src:url("fonts/BlackHanSans-Regular.ttf") format("truetype");font-display:block}
+:root{
+  --paper:#E8EBF0;--paper-2:#D8DDE6;--hover:#C9D0DC;
+  --ink:#1B1D24;--ink-2:#4A4D57;--blue:#2350C8;--gold:#FFC531;--gold-2:#F2B10F;
+  --ui:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
+  --ease:cubic-bezier(.16,1,.3,1);
+}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html,body{height:100%}
+body{background:var(--paper);color:var(--ink);font-family:var(--ui);overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,textarea:focus-visible{outline:4px solid var(--blue);outline-offset:3px;border-radius:12px}
+.app{height:100vh;display:grid;grid-template-rows:auto 1fr auto;gap:clamp(10px,1.6vh,22px);padding:clamp(16px,2.4vh,32px) clamp(20px,3vw,56px)}
+.top{display:flex;align-items:center;gap:18px}
+.title{font-family:"BHS";font-weight:400;font-size:clamp(34px,4.6vh,60px);line-height:1}
+.title .s{color:#C2410C}
+.net{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;color:var(--ink-2);background:var(--paper-2);border-radius:999px;padding:8px 14px}
+.net i{width:10px;height:10px;border-radius:50%;background:#9AA0AB}
+.net.ok i{background:#2E9E5B} .net.bad i{background:#D2352A} .net.bad{color:#A8241B}
+.tools{margin-left:auto;display:flex;gap:10px}
+.icon-btn{height:56px;min-width:56px;padding:0 14px;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--paper-2);color:var(--ink-2);font-weight:700;font-size:17px}
+.icon-btn:hover{background:var(--hover);color:var(--ink)}
+.icon-btn svg{width:26px;height:26px;flex:none}
+.btn{font-family:"BHS";font-weight:400;border-radius:22px;padding:0 clamp(24px,2.6vw,48px);height:clamp(64px,9vh,104px);font-size:clamp(26px,4vh,46px);transition:transform .15s var(--ease),background .2s var(--ease)}
+.btn:active{transform:translateY(2px)}
+.btn:disabled{opacity:.4;cursor:default;transform:none}
+.btn-main{background:var(--ink);color:#fff;box-shadow:0 10px 20px rgba(27,29,36,.25)}
+.btn-main:hover{background:#2C2F3A}
+.btn-gold{background:var(--gold);color:var(--ink);box-shadow:inset 0 -5px 0 var(--gold-2)}
+.btn-gold:hover{background:#FFD45C}
+.btn-soft{background:var(--paper-2);color:var(--ink)}
+.btn-soft:hover{background:var(--hover)}
+.stage{min-height:0;display:grid}
+.view{display:none;min-height:0}
+.view.on{display:grid}
+.bottom{display:flex;align-items:center;gap:14px}
+.bottom .grow{flex:1;font-size:clamp(15px,1.9vh,20px);font-weight:700;color:var(--ink-2)}
+.keys{font-size:13px;color:var(--ink-2)}
+
+/* 1. 팀 수 고르기 */
+#vSetup{place-items:center;text-align:center}
+#vSetup h2{font-family:"BHS";font-weight:400;font-size:clamp(40px,7vh,84px)}
+#vSetup p{margin-top:1.4vh;font-size:clamp(18px,2.6vh,28px);font-weight:700;color:var(--ink-2)}
+.teamN{display:flex;gap:14px;justify-content:center;margin:5vh 0}
+.teamN button{width:clamp(70px,10vh,112px);aspect-ratio:1;border-radius:24px;background:#fff;font-family:"BHS";font-size:clamp(34px,6vh,64px);box-shadow:0 6px 14px rgba(20,28,48,.1)}
+.teamN button:hover{background:var(--hover)}
+.teamN button[aria-pressed="true"]{background:var(--ink);color:#fff}
+
+/* 2. 들어오기 */
+#vLobby{grid-template-columns:auto 1fr;gap:clamp(24px,3vw,56px);align-items:center}
+.qrbox{background:#fff;border-radius:32px;padding:clamp(18px,2.6vh,32px);text-align:center;box-shadow:0 18px 34px rgba(20,28,48,.14)}
+.qrbox .qr{width:min(52vh,34vw);aspect-ratio:1}
+.qrbox .qr svg{width:100%;height:100%;display:block}
+.qrbox .how{font-family:"BHS";font-size:clamp(24px,4vh,44px);margin-top:1.4vh}
+.qrbox .code{font-size:clamp(16px,2.2vh,24px);font-weight:700;color:var(--ink-2);margin-top:.6vh}
+.qrbox .code b{font-family:"BHS";font-weight:400;font-size:1.5em;color:var(--ink);letter-spacing:.06em}
+.teams{display:grid;gap:clamp(10px,1.4vh,18px);align-content:center;min-height:0}
+.tcol{background:#fff;border-radius:22px;padding:14px 18px;display:flex;align-items:center;gap:14px;box-shadow:0 4px 10px rgba(20,28,48,.08);min-height:clamp(64px,9vh,96px)}
+.tcol .tn{font-family:"BHS";color:#fff;border-radius:14px;padding:6px 16px;font-size:clamp(20px,3vh,32px);flex:none}
+.tcol .who{display:flex;flex-wrap:wrap;gap:8px}
+.tcol .who span{background:var(--paper);border-radius:999px;padding:6px 14px;font-weight:800;font-size:clamp(15px,2vh,22px)}
+.tcol .who button{background:var(--paper);border-radius:999px;padding:6px 14px;font-weight:800;font-size:clamp(15px,2vh,22px)}
+.tcol .who button:hover{background:#F6D3CC;text-decoration:line-through}
+.tcol .cnt{margin-left:auto;font-weight:800;color:var(--ink-2);font-size:clamp(15px,2vh,22px);flex:none}
+.tcol .empty{color:#8E939E;font-weight:700}
+
+/* 3. 질문 */
+#vQ{grid-template-rows:auto 1fr;gap:clamp(14px,2.4vh,30px);min-height:0}
+.qhead{display:flex;align-items:center;gap:22px;background:#fff;border-radius:28px;padding:clamp(18px,3vh,36px) clamp(24px,3vw,48px);box-shadow:0 12px 26px rgba(20,28,48,.12)}
+.qno{font-family:"BHS";background:var(--gold);border-radius:18px;padding:8px 18px;font-size:clamp(22px,3.4vh,40px);flex:none}
+.qtext{font-family:"BHS";font-weight:400;font-size:clamp(34px,6.4vh,84px);line-height:1.2;word-break:keep-all;flex:1}
+.mini{flex:none;text-align:center;font-size:13px;font-weight:700;color:var(--ink-2)}
+.mini .qr{width:clamp(80px,12vh,130px);aspect-ratio:1;background:#fff;border-radius:12px;padding:6px}
+.mini .qr svg{width:100%;height:100%;display:block}
+.cards{display:grid;gap:clamp(12px,1.8vh,22px);min-height:0}
+.card{position:relative;background:#fff;border-radius:24px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 6px 16px rgba(20,28,48,.1);min-height:0;text-align:left;cursor:pointer}
+.card .ch{display:flex;align-items:center;gap:12px;padding:12px 18px;color:#fff}
+.card .ch b{font-family:"BHS";font-weight:400;font-size:clamp(22px,3.4vh,38px)}
+.card .ch .prog{margin-left:auto;font-weight:800;font-size:clamp(15px,2vh,22px)}
+.card .body{flex:1;display:grid;place-items:center;padding:12px 18px;min-height:0;overflow:hidden}
+.dots{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.dots i{width:clamp(22px,3.4vh,36px);aspect-ratio:1;border-radius:50%;background:var(--paper-2)}
+.dots i.on{background:var(--ink)}
+.wait{font-weight:800;color:#8E939E;font-size:clamp(15px,2vh,22px);margin-top:10px;text-align:center}
+.ans{display:grid;gap:.25em;align-content:center;font-size:var(--fs,4.4vh)}
+.ans p{display:flex;align-items:baseline;gap:.4em;font-size:max(18px,1em);font-weight:800;line-height:1.25;word-break:keep-all}
+.ans p small{font-size:max(13px,.42em);font-weight:700;color:var(--ink-2);flex:none;min-width:3.2em}
+.ans p.none{color:#8E939E}
+.card.open .body{animation:flip .55s var(--ease)}
+@keyframes flip{0%{transform:rotateX(70deg);opacity:0}100%{transform:none;opacity:1}}
+.stamp{position:absolute;right:14px;bottom:12px;font-family:"BHS";font-size:clamp(26px,4.6vh,56px);color:#fff;background:#C2410C;border-radius:16px;padding:4px 16px;transform:rotate(-6deg);box-shadow:0 8px 16px rgba(194,65,12,.35);animation:stamp .5s var(--ease)}
+.stamp.no{background:#8E939E;box-shadow:none;font-size:clamp(18px,2.8vh,32px)}
+@keyframes stamp{0%{transform:rotate(-6deg) scale(2.2);opacity:0}100%{transform:rotate(-6deg) scale(1);opacity:1}}
+.card .judge{position:absolute;left:14px;bottom:12px;font-size:13px;font-weight:800;color:var(--ink-2);background:var(--paper);border-radius:999px;padding:6px 12px}
+.card .judge:hover{background:var(--hover)}
+
+/* 질문 목록 고치기 */
+.panel{position:fixed;top:0;right:0;height:100%;width:min(620px,100vw);background:#F7F8FB;box-shadow:-18px 0 40px rgba(20,28,48,.16);transform:translateX(105%);transition:transform .45s var(--ease);z-index:30;display:flex;flex-direction:column}
+.panel.open{transform:none}
+.panel-head{display:flex;align-items:center;padding:24px 24px 8px}
+.panel-head h2{font-family:"BHS";font-weight:400;font-size:34px}
+.panel-head .icon-btn{margin-left:auto}
+.panel-body{padding:8px 24px 16px;flex:1;display:flex;flex-direction:column;min-height:0}
+.panel-body p{font-size:15px;line-height:1.6;color:var(--ink-2)}
+textarea{flex:1;margin-top:14px;width:100%;border-radius:12px;border:2px solid #C3CAD6;background:#fff;font:600 17px/1.8 var(--ui);padding:12px 14px;color:var(--ink);resize:none}
+.panel-foot{padding:12px 24px 24px;display:flex;gap:12px}
+.panel-foot button{flex:1;height:56px;border-radius:14px;font-weight:800;font-size:18px}
+.save{background:var(--ink);color:#fff} .reset{background:var(--paper-2)}
+.fallback{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:#A8241B;color:#fff;border-radius:14px;padding:10px 18px;font-weight:700;font-size:16px;z-index:40;display:none;box-shadow:0 8px 18px rgba(0,0,0,.2)}
+.fallback.on{display:block}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="fallback" id="fallback" role="alert">중계 서버에 연결이 안 돼요. 다시 시도하는 중이에요 · 안 되면 '폰 메모장에 쓰고 다 같이 들기'로 진행하세요</div>
+<div class="app">
+  <header class="top">
+    <h1 class="title">한마음 <span class="s">텔레파시</span></h1>
+    <span class="net" id="net"><i></i><span>연결 중</span></span>
+    <div class="tools">
+      <button class="icon-btn" id="qrBtn" aria-label="QR 다시 보기" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v7h-7"/></svg><span>들어오기 QR</span></button>
+      <button class="icon-btn" id="listBtn" aria-label="질문 목록 고치기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M4 12h10M4 18h6"/><path d="M14 20l1-4 4-4a1.4 1.4 0 0 1 2 2l-4 4z"/></svg><span>질문 목록</span></button>
+      <button class="icon-btn" id="newBtn" aria-label="새 게임"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg><span>새 게임</span></button>
+      <button class="icon-btn" id="fsBtn" aria-label="전체 화면"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <section class="view" id="vSetup">
+      <div>
+        <h2>오늘은 몇 팀인가요?</h2>
+        <p>팀 수를 고르면 아이들이 들어올 QR이 나와요</p>
+        <div class="teamN" id="teamN"></div>
+        <button class="btn btn-main" id="startBtn" disabled>QR 띄우기</button>
+      </div>
+    </section>
+
+    <section class="view" id="vLobby">
+      <div class="qrbox">
+        <div class="qr" id="qrBig"></div>
+        <p class="how">폰 카메라로 찍어요!</p>
+        <p class="code">방 번호 <b id="codeTxt"></b></p>
+      </div>
+      <div class="teams" id="lobbyTeams"></div>
+    </section>
+
+    <section class="view" id="vQ">
+      <div class="qhead">
+        <span class="qno" id="qno">Q1</span>
+        <p class="qtext" id="qtext"></p>
+        <div class="mini"><div class="qr" id="qrMini"></div>늦게 온 친구</div>
+      </div>
+      <div class="cards" id="cards"></div>
+    </section>
+  </main>
+
+  <footer class="bottom">
+    <p class="grow" id="info"></p>
+    <span class="keys" id="keys"></span>
+    <button class="btn btn-gold" id="revealBtn" hidden>모두 공개!</button>
+    <button class="btn btn-main" id="nextBtn" hidden>첫 질문 시작</button>
+  </footer>
+</div>
+
+<aside class="panel" id="panel" aria-label="질문 목록 고치기" aria-hidden="true">
+  <div class="panel-head">
+    <h2>질문 목록</h2>
+    <button class="icon-btn" id="closeBtn" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="panel-body">
+    <p>한 줄에 질문 하나씩 써요. 위에서부터 차례로 나와요.<br>답이 한두 단어로 나올 질문일수록 '한마음'이 잘 나와요.</p>
+    <textarea id="qText" spellcheck="false" aria-label="질문 목록"></textarea>
+  </div>
+  <div class="panel-foot">
+    <button class="reset" id="resetBtn">처음 목록으로</button>
+    <button class="save" id="saveBtn">저장하기</button>
+  </div>
+</aside>
+
+<script src="lib/mqtt.min.js"></script>
+<script src="lib/qrcode.js"></script>
+<script src="common.js"></script>
+<script>
+{
+const DEFAULT_Q = `여름 수련회 하면 떠오르는 음식은?
+예수님의 열두 제자 중 한 명!
+노아의 방주에 탄 동물 하나!
+성경에서 제일 힘센 사람은?
+크리스마스 하면 떠오르는 것은?
+교회에서 제일 좋아하는 장소는?
+찬양팀 하면 떠오르는 악기는?
+주일 예배 끝나고 제일 먹고 싶은 것은?
+학교 급식 최고의 메뉴는?
+편의점에 가면 제일 먼저 집는 것은?
+성경 속 동물 하나!
+아침에 눈 뜨면 제일 먼저 하는 것은?
+겨울 하면 떠오르는 것은?
+우리 교회를 한 단어로 말하면?
+하나님 하면 떠오르는 한 단어는?`;
+const QKEY = 'ymhm-questions', SKEY = 'ymhm-host';
+const $ = id => document.getElementById(id);
+let questions = (localStorage.getItem(QKEY) || DEFAULT_Q).split('\n').map(s => s.trim()).filter(Boolean);
+
+// 진행 상태 (새로 고침해도 이어지게 저장)
+let S = load() || null;
+function load(){ try{ return JSON.parse(localStorage.getItem(SKEY)); }catch(e){ return null; } }
+function keep(){ try{ localStorage.setItem(SKEY, JSON.stringify(S)); }catch(e){} }
+function fresh(teams){
+  return { code: String(Math.floor(10000 + Math.random() * 90000)), b: 0, teams, phase: 'lobby', qi: -1, round: 0, players: {}, answers: {}, revealed: [], judge: {} };
+}
+
+/* 연결 */
+let client = null, connected = false, tryIdx = 0;
+function setNet(state){
+  const n = $('net'); n.className = 'net ' + (state === 'ok' ? 'ok' : state === 'bad' ? 'bad' : '');
+  n.lastElementChild.textContent = state === 'ok' ? '연결됨' : state === 'bad' ? '연결 끊김' : '연결 중';
+  $('fallback').classList.toggle('on', state === 'bad');
+}
+function connect(){
+  if(client){ try{ client.end(true); }catch(e){} }
+  setNet('wait');
+  client = HM.connect(S.b, {
+    onUp: c => {
+      connected = true; setNet('ok');
+      c.subscribe([HM.topic(S.code, 'hello'), HM.topic(S.code, 'ans')], { qos: 1 });
+      publish();
+    },
+    onDown: why => {
+      connected = false;
+      if(why === 'timeout'){
+        // 첫 서버가 안 되면 다음 서버로 바꿔요 (QR 주소도 같이 바뀜)
+        // 아직 아무도 안 들어왔을 때만 다른 서버로 바꿔요 (QR 주소도 같이 바뀜). 들어온 친구가 있으면 같은 서버로 다시 시도
+        const empty = !Object.keys(S.players).length;
+        if(empty && tryIdx < HM.BROKERS.length - 1){ tryIdx++; S.b = (S.b + 1) % HM.BROKERS.length; keep(); drawQR(); connect(); return; }
+        setNet('bad');
+        setTimeout(() => { tryIdx = 0; connect(); }, 3000);
+      } else setNet('bad');
+    },
+    onMsg: (topic, m) => {
+      if(topic.endsWith('/hello')) onHello(m);
+      else if(topic.endsWith('/ans')) onAns(m);
+    },
+  });
+}
+function publish(){
+  if(!client || !connected) return;
+  const round = S.round, got = Object.keys(S.answers[round] || {});
+  const results = {};
+  S.revealed.forEach(t => results[t] = verdict(t));
+  const msg = { code: S.code, teams: S.teams, phase: S.phase, round, qno: S.qi + 1, question: S.qi >= 0 ? questions[S.qi % questions.length] : '', got, revealed: S.revealed, results, ts: Date.now() };
+  client.publish(HM.topic(S.code, 'state'), JSON.stringify(msg), { qos: 1, retain: true });
+}
+
+/* 아이들 메시지 */
+function onHello(m){
+  if(m && m.sync){ publish(); return; }
+  if(!m || !m.pid || !(m.team >= 0 && m.team < S.teams)) return;
+  const name = String(m.name || '').slice(0, 10) || '친구';
+  const p = S.players[m.pid];
+  if(!p || p.name !== name || p.team !== m.team){ S.players[m.pid] = { name, team: m.team }; keep(); render(); }
+  publish();
+}
+function onAns(m){
+  if(!m || !m.pid || m.round !== S.round || S.phase !== 'q') return;
+  if(!S.players[m.pid] && m.team >= 0 && m.team < S.teams) S.players[m.pid] = { name: String(m.name || '친구').slice(0, 10), team: m.team };
+  if(!S.players[m.pid]) return;
+  (S.answers[S.round] = S.answers[S.round] || {})[m.pid] = String(m.text || '').slice(0, 30);
+  keep(); render(); publish();
+}
+
+/* 판정: 팀원 모두 같은 답(2명 이상)이면 한마음. 선생님이 눌러서 바꿀 수 있어요 */
+function teamPlayers(t){ return Object.entries(S.players).filter(([, p]) => p.team === t).map(([pid, p]) => ({ pid, ...p })); }
+function verdict(t){
+  const j = (S.judge[S.round] || {})[t];
+  if(j) return j;
+  const a = S.answers[S.round] || {};
+  const vals = teamPlayers(t).map(p => a[p.pid]).filter(v => v !== undefined).map(HM.norm).filter(Boolean);
+  const total = teamPlayers(t).length;
+  return vals.length >= 2 && vals.length === total && vals.every(v => v === vals[0]) ? 'yes' : 'no';
+}
+
+/* QR */
+function joinUrl(){ const u = new URL('./', location.href); u.search = `?r=${S.code}&b=${S.b}`; return u.href; }
+function qrSvg(text){ const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); }
+function drawQR(){ const svg = qrSvg(joinUrl()); $('qrBig').innerHTML = svg; $('qrMini').innerHTML = svg; $('codeTxt').textContent = S.code; }
+
+/* 화면 */
+function show(v){ ['vSetup', 'vLobby', 'vQ'].forEach(id => $(id).classList.toggle('on', id === v)); }
+function cols(n){ return n <= 4 ? n : Math.ceil(n / 2); }
+function render(){
+  if(!S){ show('vSetup'); $('revealBtn').hidden = $('nextBtn').hidden = $('qrBtn').hidden = true; $('info').textContent = ''; $('keys').textContent = ''; return; }
+  $('qrBtn').hidden = S.phase === 'lobby';
+  if(S.phase === 'lobby'){
+    show('vLobby');
+    $('lobbyTeams').style.gridTemplateRows = `repeat(${S.teams}, auto)`;
+    $('lobbyTeams').innerHTML = HM.TEAMS.slice(0, S.teams).map((t, i) => {
+      const ps = teamPlayers(i);
+      return `<div class="tcol"><span class="tn" style="background:${t.color}">${t.name}</span><div class="who">${ps.length ? ps.map(p => `<button data-pid="${p.pid}" title="눌러서 빼기">${HM.esc(p.name)}</button>`).join('') : '<span class="empty">아직 아무도 없어요</span>'}</div><span class="cnt">${ps.length}명</span></div>`;
+    }).join('');
+    const total = Object.keys(S.players).length;
+    $('info').textContent = `${total}명 들어왔어요 · 이름을 누르면 뺄 수 있어요`;
+    $('revealBtn').hidden = true; $('nextBtn').hidden = false; $('nextBtn').disabled = false; $('nextBtn').textContent = S.qi >= 0 ? '질문으로 돌아가기' : '첫 질문 시작';
+    $('keys').textContent = '';
+    return;
+  }
+  show('vQ');
+  $('qno').textContent = 'Q' + (S.qi + 1);
+  $('qtext').textContent = questions[S.qi % questions.length];
+  const a = S.answers[S.round] || {}, n = S.teams, c = cols(n);
+  $('cards').style.gridTemplateColumns = `repeat(${c}, 1fr)`;
+  $('cards').style.gridTemplateRows = `repeat(${Math.ceil(n / c)}, 1fr)`;
+  $('cards').style.setProperty('--fs', n <= 4 ? '4.6vh' : '3.2vh');
+  $('cards').innerHTML = HM.TEAMS.slice(0, n).map((t, i) => {
+    const ps = teamPlayers(i), done = ps.filter(p => a[p.pid] !== undefined).length, open = S.revealed.includes(i);
+    let body;
+    if(open){
+      body = `<div class="ans">${ps.map(p => a[p.pid] !== undefined ? `<p><small>${HM.esc(p.name)}</small>${HM.esc(a[p.pid])}</p>` : `<p class="none"><small>${HM.esc(p.name)}</small>안 냈어요</p>`).join('') || '<p class="none">팀원이 없어요</p>'}</div>`;
+    } else {
+      body = `<div><div class="dots">${ps.map(p => `<i class="${a[p.pid] !== undefined ? 'on' : ''}"></i>`).join('')}</div><p class="wait">${ps.length ? (done === ps.length ? '모두 냈어요!' : '답을 쓰는 중…') : '팀원이 없어요'}</p></div>`;
+    }
+    const v = open ? verdict(i) : null;
+    return `<div class="card${open ? ' open' : ''}" data-t="${i}" role="button" tabindex="0" aria-label="${t.name} 공개"><div class="ch" style="background:${t.color}"><b>${t.name}</b><span class="prog">${done}/${ps.length}명</span></div><div class="body">${body}</div>${open && ps.length ? `<span class="stamp${v === 'yes' ? '' : ' no'}">${v === 'yes' ? '한마음!' : '아쉬워요'}</span><button class="judge" data-judge="${i}">판정 바꾸기</button>` : ''}</div>`;
+  }).join('');
+  const all = HM.TEAMS.slice(0, n).every((t, i) => S.revealed.includes(i));
+  $('revealBtn').hidden = S.phase !== 'q' || all;
+  $('nextBtn').hidden = false; $('nextBtn').disabled = false;
+  $('nextBtn').textContent = '다음 질문';
+  const got = Object.keys(a).length, total = Object.keys(S.players).length;
+  $('info').textContent = all ? '팀 카드의 "판정 바꾸기"로 비슷한 답을 인정할 수 있어요' : `${got}/${total}명 냈어요 · 팀 카드를 누르면 그 팀만 공개돼요`;
+  $('keys').textContent = 'Enter: 모두 공개 · 스페이스바: 다음 질문';
+}
+
+/* 진행 */
+function start(teams){ S = fresh(teams); tryIdx = 0; keep(); drawQR(); render(); connect(); }
+function nextQ(){
+  if(!S) return;
+  if(S.phase === 'lobby' && S.qi >= 0){ S.phase = 'q'; keep(); render(); publish(); return; }
+  S.qi++; S.round++; S.phase = 'q'; S.revealed = []; keep(); render(); publish();
+}
+function reveal(t){
+  if(!S || S.phase === 'lobby') return;
+  const ts = t === undefined ? HM.TEAMS.slice(0, S.teams).map((x, i) => i) : [t];
+  let changed = false;
+  ts.forEach(i => { if(!S.revealed.includes(i)){ S.revealed.push(i); changed = true; } });
+  if(!changed) return;
+  keep(); render(); publish(); chime(ts.some(i => verdict(i) === 'yes'));
+}
+function flipJudge(t){
+  const cur = verdict(t);
+  (S.judge[S.round] = S.judge[S.round] || {})[t] = cur === 'yes' ? 'no' : 'yes';
+  keep(); render(); publish();
+}
+
+/* 소리 */
+let ac;
+function beep(f, d, v, type = 'triangle'){ try{ ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, ac.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); }catch(e){} }
+function chime(good){ (good ? [660, 880, 1320] : [520, 390]).forEach((f, i) => setTimeout(() => beep(f, .22, .12), i * 110)); }
+
+/* 질문 목록 */
+const panel = $('panel');
+function openPanel(){ $('qText').value = questions.join('\n'); panel.classList.add('open'); panel.setAttribute('aria-hidden', 'false'); $('qText').focus(); }
+function closePanel(){ panel.classList.remove('open'); panel.setAttribute('aria-hidden', 'true'); }
+$('saveBtn').onclick = () => { const q = $('qText').value.split('\n').map(s => s.trim()).filter(Boolean); if(!q.length) return; questions = q; localStorage.setItem(QKEY, q.join('\n')); closePanel(); render(); publish(); };
+$('resetBtn').onclick = () => { $('qText').value = DEFAULT_Q; };
+$('closeBtn').onclick = closePanel;
+$('listBtn').onclick = openPanel;
+
+/* 연결 */
+let pickN = 0;
+$('teamN').innerHTML = [2, 3, 4, 5, 6, 7, 8].map(n => `<button data-n="${n}" aria-pressed="false">${n}</button>`).join('');
+$('teamN').onclick = e => { const b = e.target.closest('button'); if(!b) return; pickN = +b.dataset.n; $('teamN').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('startBtn').disabled = false; $('startBtn').textContent = `${pickN}팀으로 QR 띄우기`; };
+$('startBtn').onclick = () => pickN && start(pickN);
+$('nextBtn').onclick = nextQ;
+$('revealBtn').onclick = () => reveal();
+$('qrBtn').onclick = () => { S.phase = 'lobby'; keep(); render(); publish(); };
+$('newBtn').onclick = () => { if(S && !confirmNew()) return; S = null; localStorage.removeItem(SKEY); if(client) client.end(true); setNet('wait'); render(); };
+let newArmed = 0;
+function confirmNew(){ if(Date.now() - newArmed < 3000) return true; newArmed = Date.now(); $('info').textContent = '새 게임을 시작하려면 "새 게임"을 한 번 더 눌러요 (지금 방이 없어져요)'; return false; }
+$('lobbyTeams').onclick = e => { const b = e.target.closest('button[data-pid]'); if(!b) return; delete S.players[b.dataset.pid]; keep(); render(); publish(); };
+$('cards').onclick = e => {
+  const j = e.target.closest('[data-judge]'); if(j){ e.stopPropagation(); flipJudge(+j.dataset.judge); return; }
+  const c = e.target.closest('.card'); if(c) reveal(+c.dataset.t);
+};
+const toggleFs = () => { try{ document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }catch(e){} };
+$('fsBtn').onclick = toggleFs;
+// 마우스로 누른 버튼은 포커스를 풀어서, 다음에 누르는 키가 그 버튼을 또 누르지 않게 해요
+document.addEventListener('click', e => { const b = e.target.closest('button'); if(b && e.detail > 0) b.blur(); });
+document.addEventListener('keydown', e => {
+  if(panel.classList.contains('open')){ if(e.key === 'Escape') closePanel(); return; }
+  if(e.target.closest('button,textarea') && (e.key === ' ' || e.key === 'Enter')) return;
+  if(e.key === 'Enter'){ e.preventDefault(); reveal(); }
+  else if(e.key === ' '){ e.preventDefault(); if(S && S.phase !== 'q' && !$('nextBtn').hidden) nextQ(); else if(S && S.phase === 'q') nextQ(); }
+  else if(e.key === 'f' || e.key === 'F' || e.key === 'ㄹ') toggleFs();
+});
+
+if(S){ drawQR(); connect(); }
+// 놓친 친구가 없도록 10초마다 상태를 다시 보내요
+setInterval(() => { if(S) publish(); }, 10000);
+render();
+}
+</script>
+</body>
+</html>
