@@ -289,7 +289,8 @@ function verdict(t){
 }
 
 /* QR */
-function joinUrl(){ const u = new URL(location.protocol === 'file:' ? HM.SITE : new URL('./', location.href).href); u.search = `?r=${S.code}&b=${S.b}`; return u.href; }
+// 진짜 인터넷 주소(github.io)에서 열었을 때만 그 주소를 쓰고, 파일·localhost·미리보기 등 다른 곳에서 열면 항상 진짜 주소로
+function joinUrl(){ const u = new URL(/\.github\.io$/.test(location.hostname) ? new URL('./', location.href).href : HM.SITE); u.search = `?r=${S.code}&b=${S.b}`; return u.href; }
 function qrSvg(text){ const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); }
 function drawQR(){ const svg = qrSvg(joinUrl()); $('qrBig').innerHTML = svg; $('qrMini').innerHTML = svg; $('codeTxt').textContent = S.code; }
 
